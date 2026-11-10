@@ -1,0 +1,57 @@
+# Development only: the official PostgreSQL image, reachable from the host, and dbmate working on
+# the sources of this folder. The API joins the database through the subrosa-net network.
+
+services:
+  subrosa-database:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-subrosa}
+      POSTGRES_USER: ${DB_USER:-subrosa}
+      # Default values of the development only variables, commented out in .env.example
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - db_data:/var/lib/postgresql
+    # Only reachable from the host, never from the local network
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    networks:
+      - subrosa-net
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Through TCP, because during its initialization PostgreSQL only listens on the socket
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=${DB_USER:-subrosa}", "--dbname=${DB_NAME:-subrosa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # One-shot service: applies the pending migrations, regenerates db/schema.sql, then exits.
+  # Any other dbmate command runs through "docker compose -f docker-compose.dev.yml run --rm subrosa-migrate <command>".
+  subrosa-migrate:
+    image: ghcr.io/amacneil/dbmate:2.36.0
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-subrosa}:${DB_PASSWORD:-postgres}@subrosa-database:5432/${DB_NAME:-subrosa}?sslmode=disable
+    # dbmate looks for ./db/migrations and writes ./db/schema.sql, relative to the working directory
+    working_dir: /
+    volumes:
+      - ./db:/db
+    # Same user as on the host, so that the files written in db/ (schema.sql, new migrations) stay editable
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    command: ["--wait", "up"]
+    depends_on:
+      subrosa-database:
+        condition: service_healthy
+    networks:
+      - subrosa-net
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  db_data:
+
+networks:
+  # Same definition as in subrosa-api: "name" makes both repositories join one network
+  subrosa-net:
+    name: subrosa-net
