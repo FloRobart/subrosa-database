@@ -166,5 +166,4 @@ ALTER TABLE ONLY public.vault_revisions
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20261109120000'),
-    ('20261110120000');
+    ('20261109120000');

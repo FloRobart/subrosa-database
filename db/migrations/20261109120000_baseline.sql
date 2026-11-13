@@ -1,7 +1,7 @@
 -- ============================================
 -- Migration: 20261109120000_baseline
 -- Description: Initial schema of the SubRosa database
---              (vaults, their revisions, updated_at function and trigger).
+--              (vaults with their retention delay, their revisions, updated_at function and trigger).
 -- Author: Floris Robart
 -- ============================================
 
@@ -29,10 +29,16 @@ $$ LANGUAGE plpgsql;
 -- Table: vaults
 -- ------------------------------------------
 
--- Create the vaults table to store the KeePass files of the users.
--- The server never decrypts a file: content holds its bytes as the client sent them.
+-- Create the vaults table to store the vault files of the users.
+-- The server never decrypts a file: content holds its bytes as the client sent them, an
+-- encrypted envelope the server cannot read.
 -- version grows by one at every update of the bytes. A client sends the version it last saw
 -- to update them, so that a change made on another device is never overwritten unseen.
+-- A deleted vault is only marked with the date of its deletion (deleted_at). The API keeps it,
+-- with its revisions, during a retention delay (30 days by default) in which the user can
+-- restore it. Once the delay is over, the API deletes the row for good, and its revisions
+-- with it (ON DELETE CASCADE). The API also deletes it earlier, from the one deleted first,
+-- when the user creates a vault while already having 20 of them, the deleted ones included.
 CREATE TABLE vaults (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id INTEGER NOT NULL,
@@ -45,9 +51,7 @@ CREATE TABLE vaults (
 
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-
-    -- A user cannot have two files with the same name
-    CONSTRAINT vaults_user_id_name_unique UNIQUE (user_id, name),
+    deleted_at TIMESTAMPTZ,
 
     -- validations
     CONSTRAINT check_vaults_version_positive CHECK (version >= 1),
@@ -56,6 +60,12 @@ CREATE TABLE vaults (
 
 -- Every query of the API filters the vaults by user
 CREATE INDEX vaults_user_id_idx ON vaults (user_id);
+
+-- A user cannot have two files with the same name. A deleted vault keeps its name, and the
+-- user may create a new vault with it in the meantime: the name only has to be unique among
+-- the vaults that are not deleted. Restoring a vault whose name was taken again breaks this
+-- index, which the API answers with a conflict.
+CREATE UNIQUE INDEX vaults_user_id_name_active_unique ON vaults (user_id, name) WHERE deleted_at IS NULL;
 
 
 

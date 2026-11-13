@@ -36,9 +36,9 @@ subrosa-database/
 
 # Schéma
 
-La base ne stocke que des fichiers KeePass **chiffrés**, tels que l'application les envoie : elle ne connaît ni le mot de passe principal, ni le contenu des coffres.
+La base ne stocke que des **enveloppes chiffrées** sur l'appareil autour des fichiers KeePass, telles que l'application les envoie : elle ne connaît ni le mot de passe principal, ni le contenu des coffres, ni même l'en-tête des fichiers.
 
-- `vaults` : les coffres des utilisateurs. Un coffre a un identifiant UUID, un utilisateur (`user_id`, l'identifiant FlorAccess), un nom unique par utilisateur parmi les coffres non supprimés, ses octets (`content`), leur taille et leur empreinte SHA-256, et une `version` qui augmente de un à chaque mise à jour des octets. L'API s'en sert pour détecter une modification faite depuis un autre appareil. Un coffre supprimé n'est d'abord que marqué (`deleted_at`) : l'API le garde, avec ses révisions, pendant un délai de rétention (30 jours par défaut) durant lequel l'utilisateur peut le restaurer, puis le supprime réellement.
+- `vaults` : les coffres des utilisateurs. Un coffre a un identifiant UUID, un utilisateur (`user_id`, l'identifiant FlorAccess), un nom unique par utilisateur parmi les coffres non supprimés, ses octets (`content`), leur taille et leur empreinte SHA-256, et une `version` qui augmente de un à chaque mise à jour des octets. L'API s'en sert pour détecter une modification faite depuis un autre appareil. Un coffre supprimé n'est d'abord que marqué (`deleted_at`) : l'API le garde, avec ses révisions, pendant un délai de rétention (30 jours par défaut) durant lequel l'utilisateur peut le restaurer, puis le supprime réellement. L'API le supprime aussi plus tôt, en commençant par le plus ancien supprimé, lorsque l'utilisateur crée un coffre alors qu'il en a déjà 20 en comptant les supprimés.
 - `vault_revisions` : les octets d'un coffre avant chacune de ses mises à jour, avec la version à laquelle ils appartenaient. L'API ne garde que les 10 révisions les plus récentes d'un coffre. Les révisions sont supprimées avec leur coffre (`ON DELETE CASCADE`).
 
 # Principe
