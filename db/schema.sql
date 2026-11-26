@@ -45,35 +45,6 @@ CREATE TABLE public.schema_migrations (
 
 
 --
--- Name: vault_revisions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.vault_revisions (
-    id integer NOT NULL,
-    vault_id uuid NOT NULL,
-    version integer NOT NULL,
-    content bytea NOT NULL,
-    content_sha256 character(64) NOT NULL,
-    size_bytes integer NOT NULL,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
-);
-
-
---
--- Name: vault_revisions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.vault_revisions ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.vault_revisions_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
 -- Name: vaults; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -87,7 +58,6 @@ CREATE TABLE public.vaults (
     version integer DEFAULT 1 NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    deleted_at timestamp with time zone,
     CONSTRAINT check_vaults_size_positive CHECK ((size_bytes > 0)),
     CONSTRAINT check_vaults_version_positive CHECK ((version >= 1))
 );
@@ -99,22 +69,6 @@ CREATE TABLE public.vaults (
 
 ALTER TABLE ONLY public.schema_migrations
     ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
-
-
---
--- Name: vault_revisions vault_revisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.vault_revisions
-    ADD CONSTRAINT vault_revisions_pkey PRIMARY KEY (id);
-
-
---
--- Name: vault_revisions vault_revisions_vault_id_version_unique; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.vault_revisions
-    ADD CONSTRAINT vault_revisions_vault_id_version_unique UNIQUE (vault_id, version);
 
 
 --
@@ -133,10 +87,10 @@ CREATE INDEX vaults_user_id_idx ON public.vaults USING btree (user_id);
 
 
 --
--- Name: vaults_user_id_name_active_unique; Type: INDEX; Schema: public; Owner: -
+-- Name: vaults_user_id_name_unique; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX vaults_user_id_name_active_unique ON public.vaults USING btree (user_id, name) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX vaults_user_id_name_unique ON public.vaults USING btree (user_id, name);
 
 
 --
@@ -144,14 +98,6 @@ CREATE UNIQUE INDEX vaults_user_id_name_active_unique ON public.vaults USING btr
 --
 
 CREATE TRIGGER update_vaults_updated_at BEFORE UPDATE ON public.vaults FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
-
-
---
--- Name: vault_revisions vault_revisions_vault_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.vault_revisions
-    ADD CONSTRAINT vault_revisions_vault_id_fkey FOREIGN KEY (vault_id) REFERENCES public.vaults(id) ON DELETE CASCADE;
 
 
 --
@@ -166,4 +112,5 @@ ALTER TABLE ONLY public.vault_revisions
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20261109120000');
+    ('20261109120000'),
+    ('20261126120000');
