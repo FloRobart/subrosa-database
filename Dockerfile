@@ -14,6 +14,7 @@ COPY --from=dbmate-source /usr/local/bin/dbmate /usr/local/bin/dbmate
 WORKDIR /
 COPY ./db/migrations /db/migrations
 
+# dbmate runs as a non-root user, but the distroless image has no passwd file, so we must use the numeric UID/GID.
 USER 65532:65532
 
 ENTRYPOINT ["/usr/local/bin/dbmate"]
